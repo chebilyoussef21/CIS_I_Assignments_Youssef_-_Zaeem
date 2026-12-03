@@ -34,6 +34,8 @@ from src.simulation.constants import PHI_MAX, V_FREE
 
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:
     """kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
+
+
     raise NotImplementedError("TODO: kappa_free_space")
 
 
@@ -42,11 +44,15 @@ def speed_limit(structure, d: float) -> float:
     input:  structure -- a src.simulation.anatomy.Structure; d -- distance D_S of the tip from it (mm)
     output: v_S(d), the maximum tool-tip speed (mm/s) that structure allows at that distance
     """
+    
+
     raise NotImplementedError("TODO: speed_limit")
 
 
 def kappa_structure(structure, d: float, phi_max: float = PHI_MAX) -> float:
     """kappa_S(d) = v_S(d) / phi_max"""
+
+
     raise NotImplementedError("TODO: kappa_structure")
 
 
@@ -56,4 +62,6 @@ def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
     output: the single gain the admittance law uses at this tip position
             (hint: which structure should win?)
     """
+
+
     raise NotImplementedError("TODO: kappa_combined")

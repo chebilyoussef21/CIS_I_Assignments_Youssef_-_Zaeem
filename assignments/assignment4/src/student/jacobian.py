@@ -36,6 +36,8 @@ def jacobian_RW(q) -> np.ndarray:
     input:  q -- 6 joint values (mm, mm, mm, rad, rad, rad)
     output: 6x6 body Jacobian of F_RW(q), rows [alpha; epsilon]
     """
+
+
     raise NotImplementedError("TODO: jacobian_RW")
 
 
@@ -46,4 +48,6 @@ def jacobian_RT(q, F_WT) -> np.ndarray:
 
     Hint: dF_T = F_WT^-1 dF_W F_WT. Work out what that does to alpha and epsilon.
     """
+
+    
     raise NotImplementedError("TODO: jacobian_RT")

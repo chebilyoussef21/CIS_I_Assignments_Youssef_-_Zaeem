@@ -30,6 +30,8 @@ def joint_motion_bounds(q, qdot, limits, dt):
     Think about: what if these windows don't overlap? (lb must be <= ub.)
     A little margin below the exact limits avoids round-off tripping the robot's rc flags.
     """
+
+    
     raise NotImplementedError("TODO: joint_motion_bounds")
 
 
@@ -48,6 +50,8 @@ def structure_constraints(scene, p_R, J_p):
             fast the tip may use up the clearance it has.
             Return np.zeros((0, 6)), np.zeros(0) if no structure is in range.
     """
+
+
     raise NotImplementedError("TODO: structure_constraints")
 
 
@@ -59,4 +63,6 @@ def centering_bias(scene, p_R) -> np.ndarray:
             the tube axis is the tube z axis). It is added to the hand force in
             the admittance law, so keep it well below phi_max or it will fight the user.
     """
+
+
     raise NotImplementedError("TODO: centering_bias")

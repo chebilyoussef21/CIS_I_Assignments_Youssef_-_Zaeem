@@ -43,6 +43,9 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
             centering bias), times dt. Make sure the bias can't push the speed
             over the limit your gains impose.
     """
+
+    #limit bia
+
     raise NotImplementedError("TODO: desired_tip_motion")
 
 
@@ -62,6 +65,8 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     * structure_constraints() and joint_motion_bounds(),
     * a fallback if the solver reports failure (what is a safe command then?).
     """
+
+
     raise NotImplementedError("TODO: cooperative_step")
 
 

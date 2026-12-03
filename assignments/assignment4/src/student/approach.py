@@ -43,7 +43,15 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
             orientation a fraction s of the way around the single fixed rotation axis
             taking R_start to R_goal.  (tools.rot_log / rot_exp help.)
     """
-    raise NotImplementedError("TODO: interpolate_pose")
+    #function is used at end before optimizer problem in move_tool_to() like this: 
+    # F_intermediate = interpolate_pose(F_start, F_goal, motion_fraction(state.t - t0 + dt, plan))
+    #  -> finds best intermediate pose to reach goal given the 2 bounds of our goal and the time fraction 
+    #   so we can interpolate and estimatr where we're at in the process and how much to push at current step to get done on time 
+
+    #we are given startimg pose and end goal pose and result of motion fraction of next time step
+
+    F_intermediate = ...
+    return F_intermediate
 
 
 def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan:
@@ -56,15 +64,48 @@ def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan
         qdot = q'(s) sdot,     qddot = q'(s) sddot + q''(s) sdot^2.
     Sampling q(s) with inverse kinematics gives you q' and q''.
     """
-    raise NotImplementedError("TODO: plan_approach")
 
+    #function used at beginning of move_tool_to() before the loop to get the planned approach procedure and time:
+    #  -> plan = plan_approach(robot, F_start, F_goal, state.q)
+
+    planned_time = ...
+
+    plan = ApproachPlan(F_start, F_goal, planned_time)
+    return plan
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
     """
     input:  t -- time since the start of the move (s); plan -- from plan_approach
     output: s(t), from 0 (t <= 0) rising smoothly to exactly 1 (t >= plan.T)
     """
-    raise NotImplementedError("TODO: motion_fraction")
+
+    #function used twice in move_tool_to(): 
+    # 1. if motion_fraction(state.t - t0, plan) >= 1.0 and close_enough(F_RT, F_goal, pos_tol, rot_tol):
+    #    -> condition cehcker for if we've surpassed planned time ALONG with close enough condition
+    # 2. F_intermediate = interpolate_pose(F_start, F_goal, motion_fraction(state.t - t0 + dt, plan))
+    #    -> passed as argument to pose interpolation to get desired intermediate pose
+     
+    # so the output is a fraction of current state time and expected time for the plan
+    # tells us what fraction of the overall planned movement SHOULD HAVE been completed at time t
+    # the constraint for both linear and rotational movements to be completed at same time means
+    # .. that this fraction will be used to determine the intermediate desired pose at each step which will be given to the optimization problem to know how to adjust each joint motion/speed
+    # (where we're at, where to go, whether to go further or shorter distance, hence speed up or slow down) to be done by the time s(t) reaches 1
+    # 1 doesnt mean we're done it just means that we are expected to be done but we still need to check poses to make sure
+
+    # we also want smooth rise from 0 to 1. If we do s=t/T that would mean that velocity of fraction would be ds/dt = 1/T 
+    # but we also know that we start at rest so start at velocity = 0
+    # therefore we would have a sudden jump from 0 to 1/T when we start which isn't smooth
+    # THUS, we make the function smoother by using a polynomial variation to get closer to the smooth desired fct with the following boundary conditions
+    # s(0) = 0 (start position)  s(T)=1 (end position) s^dot(0)=0 (start at rest) s^dot(T)=0 (end at rest)
+    # to do this we used cubic interpolation  u = t/T , s(t) = 3u^2 - 2u^3 
+
+    # we have to bound the fraction at a minimum of 0 and max of 1 
+    # minimum of 0 when t<=0. t could be negative because time here is elapsed time RELATIVE TO start of mvt
+    # t = (state.t - t0) => so even tho not likely we could have case where t0 is defined after state.t or state.t gives a time that is earlier than it should be
+    # maximum of 1 when t>=plan.t could exceed it because of delayed time evaluation or discrete time steps
+
+    s = ...
+    return s
 
 
 def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.ndarray:
@@ -81,7 +122,16 @@ def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.n
     with eta_desired from tools.pose_error_body(F_RT, F_target). Think about how
     to weight rotation (radians) against translation (mm).
     """
-    raise NotImplementedError("TODO: approach_step")
+
+    #function used like this at the end in move_tool_to(): 
+    # dq = approach_step(state, F_RT, J_RT, F_intermediate, limits, dt)
+    #  -> optimizer problem for the approach procedure, uses the intermediate pose result from the interpolate_pose function
+    #    to find the best dq to do this while meeting constraints
+    
+    #  
+
+    dq = ...
+    return dq
 
 
 # =====================================================================

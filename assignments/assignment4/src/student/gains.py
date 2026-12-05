@@ -37,7 +37,8 @@ def kappa_free_space(phi_max: float = PHI_MAX) -> float:
 
     #this gives us the admittance gain of the best case scenario (free space)
     # so we use the maximum speed limit and maximum phi here since we have no other obstacle to account for
-
+    #When operating in "free space", the value of κA should be such that
+    
     max_speed = ...
     if phi_max != 0:
         kappa_free_space = max_speed / phi_max

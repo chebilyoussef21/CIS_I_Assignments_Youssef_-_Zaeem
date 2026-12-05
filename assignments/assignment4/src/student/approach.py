@@ -174,6 +174,8 @@ def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.n
     # state = robot.read_state() returns RobotState(t=, q=, qdot=, zeta_W=) 
     joint_motion_bounds(state.q, state.qdot, limits, dt)
 
+    LsqProblem()
+
     dq = ...
     return dq
 

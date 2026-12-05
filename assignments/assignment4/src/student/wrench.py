@@ -24,9 +24,15 @@ def resolve_wrench_to_tool(zeta_W, F_WT) -> np.ndarray:
     output: zeta_T -- [tau_T, phi_T], the equivalent wrench at the origin of T, in T coordinates
     """
 
-    zeta_T = ...
+    tau_W, phi_W = zeta_W[0:3], zeta_W[3:6]
+    R_WT, p_WT = frame_Rp(F_WT)
+    A = R_WT @ tau_W
+    p_magnitude = np.dot(p_WT, p_WT)
+    if p_magnitude == 0:
+        raise ValueError("position of tool tip relative to wrist can't be 0 -> division by 0")
+    B = - ((R_WT @ skew(p_WT)) / p_magnitude) @ tau_W + R_WT @ phi_W
+    zeta_T = np.concatenate((A, B))
     return zeta_T
-
 
 def wrench_in_robot_frame(zeta_T, R_RT) -> np.ndarray:
     """
@@ -34,6 +40,8 @@ def wrench_in_robot_frame(zeta_T, R_RT) -> np.ndarray:
     output: zeta_RT -- the same wrench expressed in robot coordinates
     (The handout writes R_RW here; with F_WT = [I, p] that is the same matrix.)
     """
-
-    zeta_RT = ...
+    tau_T, phi_T = zeta_T[0:3], zeta_T[3:6]
+    A = R_RT @ tau_T
+    B = R_RT @ phi_T
+    zeta_RT = np.concatenate((A,B))
     return zeta_RT

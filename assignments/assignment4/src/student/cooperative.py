@@ -18,6 +18,7 @@ virtual fixtures. cooperative_control_mode() at the bottom (provided) is the
 handout's CooperativeControlMode loop that calls them.
 """
 
+from assignments.assignment4.tests.test_student import scene
 import numpy as np
 
 from data_types.nominal_types import Frame
@@ -65,7 +66,50 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     * structure_constraints() and joint_motion_bounds(),
     * a fallback if the solver reports failure (what is a safe command then?).
     """
+    joints = state.q
+    velocities = state.qdot
+    wrench = state.zeta_W
+    delta_q_optimized = LsqProblem(6)
+    delta_q_optimized.add_objective(J_RT, dp_desired, weight=1.0, name="tip motion")
 
+    keep_close_zero_rot = np.zeros(3)
+    delta_q_optimized.add_objective(np.concatenate((np.eye(3), np.zeros((3, 3))), axis=1), keep_close_zero_rot, weight=0.01, name="want to rot change keep values low")
+
+    keep_close_zero_trans = np.zeros(3)
+    delta_q_optimized.add_objective(np.concatenate((np.zeros((3, 3)), np.eye(3)), axis=1), keep_close_zero_trans, weight=0.01, name="want to keep translation values low")
+
+    J_trans = J_RT[3:6, :]
+    J_xy_trans_robot = (F_RT.R.matrix @ J_trans)[:2, :]
+    current_tube_x_y = scene.tube_position(F_RT.p.vec.ravel()[:2])
+    delta_q_optimized.add_objective(J_xy_trans_robot, -current_tube_x_y, weight=1.0, name="tube centering")
+
+    pR = F_RT.p.vec.ravel()
+    J_trans = J_RT[3:6, :]
+    J_trans_robot = F_RT.R.matrix @ J_trans
+    sign_distance = scene.distances(pR)
+    sign_distance_grad = scene.gradients(pR)
+    all_structures = scene.structures
+    for i in range(len(all_structures)):
+    for i in range(l
+    delta_q_optimized.add_objective(sign_distance_grad.T @ J_trans, , weight=0.01, name="prefer high dist from structures")
+
+    J_rot = J_RT[:3, :]
+    R_RT = F_RT.R.matrix
+    z_axis = np.array([0., 0., 1.])
+    current_tool_axis = R_RT @ z_axis
+    desired_tool_axis = scene.F_tube.R.matrix @ z_axis
+    skew_z = np.array([
+        [0., -1., 0.],
+        [1.,  0., 0.],
+        [0.,  0., 0.]
+    ])
+    J_axis_robot = -R_RT @ skew_z @ J_rot
+    delta_q_optimized.add_objective(J_axis_robot, desired_tool_axis - current_tool_axis, weight=1.0,name="tool axis alignment")
+
+    I = np.eye(6)
+    A_q = np.vstack([I,-I,I / dt,-I / dt, I / dt**2, -I / dt**2])
+    b_q = np.concatenate([limits.q_max - state.q, state.q - limits.q_min, limits.qd_max, limits.qd_max, limits.qdd_max + state.qdot / dt, limits.qdd_max - state.qdot / dt])
+    delta_q_optimized.add_inequality(A_q, b_q, name="joint constraints")
 
     raise NotImplementedError("TODO: cooperative_step")
 

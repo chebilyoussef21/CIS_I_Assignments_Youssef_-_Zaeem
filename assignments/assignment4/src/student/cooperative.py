@@ -89,22 +89,18 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     sign_distance = scene.distances(pR)
     sign_distance_grad = scene.gradients(pR)
     all_structures = scene.structures
-    for i in range(len(all_structures)):
-    for i in range(l
+    #for i in range(len(all_structures)):
+    #for i in range(l
     delta_q_optimized.add_objective(sign_distance_grad.T @ J_trans, , weight=0.01, name="prefer high dist from structures")
 
     J_rot = J_RT[:3, :]
+    J_axis = np.vstack([J_rot[1, :],-J_rot[0, :], np.zeros(6)])
     R_RT = F_RT.R.matrix
-    z_axis = np.array([0., 0., 1.])
-    current_tool_axis = R_RT @ z_axis
-    desired_tool_axis = scene.F_tube.R.matrix @ z_axis
-    skew_z = np.array([
-        [0., -1., 0.],
-        [1.,  0., 0.],
-        [0.,  0., 0.]
-    ])
-    J_axis_robot = -R_RT @ skew_z @ J_rot
-    delta_q_optimized.add_objective(J_axis_robot, desired_tool_axis - current_tool_axis, weight=1.0,name="tool axis alignment")
+    desired_z_axis = np.array([0.0, 0.0, 1.0])
+    J_axis_robot = R_RT @ J_axis
+    current_tool_axis = R_RT @ desired_z_axis
+    desired_tool_axis = scene.F_tube.R.matrix @ desired_z_axis
+    delta_q_optimized.add_objective(J_axis_robot,desired_tool_axis - current_tool_axis, weight=1.0, name="tool axis alignment")
 
     I = np.eye(6)
     A_q = np.vstack([I,-I,I / dt,-I / dt, I / dt**2, -I / dt**2])

@@ -11,6 +11,7 @@ This module builds the G/h and lb/ub pieces and the centering bias. The
 objective terms are put together in approach.py and cooperative.py.
 """
 
+from assignments.assignment2.src.simulation.constants import PHI_MAX
 import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here
@@ -31,7 +32,7 @@ def joint_motion_bounds(q, qdot, limits, dt):
     A little margin below the exact limits avoids round-off tripping the robot's rc flags.
     """
 
-    SAFETY_MARGIN = ...
+    SAFETY_MARGIN = 0.98
 
     #1st safety check
     if np.any(q < limits.q_min) or np.any(q > limits.q_max):
@@ -43,8 +44,21 @@ def joint_motion_bounds(q, qdot, limits, dt):
     if abs(q_ddot) > limits.qdd_max:
         raise KeyError("joints surpass acceleration limits")
 
+    lb_disp = limits.q_min - q
+    ub_disp = limits.q_max - q
+    lb_vel = -limits.qd_max * dt*SAFETY_MARGIN
+    ub_vel = limits.qd_max * dt * SAFETY_MARGIN
+    lb_accel = qdot*dt-limits.qdd_max*(dt**2)*SAFETY_MARGIN
+    ub_accel = qdot*dt + limits.qdd_max*(dt**2)*SAFETY_MARGIN
 
-    raise NotImplementedError("TODO: joint_motion_bounds")
+    final_lb = np.zeros(6)
+    final_ub = np.zeros(6)
+    for i in range(6):
+        final_lb[i] = max(lb_disp[i], lb_vel[i], lb_accel[i])
+        final_ub[i] = min(ub_disp[i], ub_vel[i], ub_accel[i])
+        if final_lb[i] >= final_ub[i]:
+            raise ValueError("the lower bound is greater than the upper bound for the joint which makes movement impossible")
+    return final_lb, final_ub
 
 
 def structure_constraints(scene, p_R, J_p):
@@ -62,9 +76,23 @@ def structure_constraints(scene, p_R, J_p):
             fast the tip may use up the clearance it has.
             Return np.zeros((0, 6)), np.zeros(0) if no structure is in range.
     """
-
-
-    raise NotImplementedError("TODO: structure_constraints")
+    G = []
+    h = []
+    for structure in scene.structures:
+        dist_away = structure.distance_at(p_R)
+        grad = structure.gradient_at(p_R)
+        # G dq <= h so starting from D_S(p + dp) ~= D_S(p) + grad D_S . dp
+        # dp = J_p dq so we have D_S(p + J_p dq) ~= D_S(p) + grad D_S . J_p dq
+        # and want to be away so D_S(p + J_p dq) >= 0 tehn D_S(p) + grad D_S . J_p dq>= 0
+        # then D_S(p) >= -grad D_S . J_p dq so h = D_S(p) and G = -grad D_S . J_p
+        if dist_away <= structure.d_range:
+            G.append(-grad @ J_p)
+            h.append(dist_away)
+    if len(h)==0:
+        return np.zeros((0, 6)), np.zeros(0)
+    G = np.array(G)
+    h = np.array(h)
+    return G, h
 
 
 def centering_bias(scene, p_R) -> np.ndarray:
@@ -75,6 +103,10 @@ def centering_bias(scene, p_R) -> np.ndarray:
             the tube axis is the tube z axis). It is added to the hand force in
             the admittance law, so keep it well below phi_max or it will fight the user.
     """
+    centerline = scene.to_tube(p_R)
+    bias_force_val = 0.15*PHI_MAX
+    bias_force = -centerline*bias_force_val
+    bias_force[2] = 0.0
+    robot_frame_rot = scene.F_tube.R.matrix
+    return robot_frame_rot @ bias_force
 
-
-    raise NotImplementedError("TODO: centering_bias")

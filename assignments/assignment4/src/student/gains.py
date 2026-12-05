@@ -35,8 +35,14 @@ from src.simulation.constants import PHI_MAX, V_FREE
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:
     """kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
 
+    #this gives us the admittance gain of the best case scenario (free space)
+    # so we use the maximum speed limit and maximum phi here since we have no other obstacle to account for
 
-    raise NotImplementedError("TODO: kappa_free_space")
+    max_speed = ...
+    if phi_max != 0:
+        kappa_free_space = max_speed / phi_max
+
+    return kappa_free_space
 
 
 def speed_limit(structure, d: float) -> float:
@@ -44,16 +50,31 @@ def speed_limit(structure, d: float) -> float:
     input:  structure -- a src.simulation.anatomy.Structure; d -- distance D_S of the tip from it (mm)
     output: v_S(d), the maximum tool-tip speed (mm/s) that structure allows at that distance
     """
-    
 
-    raise NotImplementedError("TODO: speed_limit")
+    # this function finds the speed limit for the tool tip at current state 
+    # depending on the structure and the distance of the tool tip from it
+
+    v_S = ...
+
+    return v_S
 
 
 def kappa_structure(structure, d: float, phi_max: float = PHI_MAX) -> float:
     """kappa_S(d) = v_S(d) / phi_max"""
 
+    #will be used in kappa_combined to find kappa admittance gain for each structure
+    # uses the speed limit result of speed_limit() and the force 
+    # should be an inverse relationship to the force, because we want to counteract the force as
+    # a stronger push implies a further distance, hence quicker movement
+    #  and thus to balance that out we need to slow this down, by adding more resistance to go shorter distance
+    # ===> FOR SAFETY
 
-    raise NotImplementedError("TODO: kappa_structure")
+    v_S = speed_limit(structure, d)
+
+    if phi_max != 0:
+        kappa_S = v_S / phi_max
+
+    return kappa_S
 
 
 def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
@@ -63,5 +84,17 @@ def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
             (hint: which structure should win?)
     """
 
+    #will be used in cooperative procedure and will use all the above functions 
+    # to find the combined admittance gain for the current position of the tool tip at each iteration
+    # to determine the desired intermediate pose to get closer to goal while meeting the collision avoidance constraints 
 
-    raise NotImplementedError("TODO: kappa_combined")
+    combined_kappas_list = []
+
+    for s,d in zip(structures, distances):
+        k_S = kappa_structure() 
+        combined_kappas_list.append(k_S)       
+
+    kappa_combined = np.average(combined_kappas_list)
+
+
+

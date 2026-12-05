@@ -26,7 +26,6 @@ from src.tools.solver import LsqProblem
 from .jacobian import jacobian_RT
 from .virtual_fixtures import joint_motion_bounds
 
-
 @dataclass
 class ApproachPlan:
     """Whatever your profile needs. T (total duration, s) is required by the loop below."""
@@ -50,9 +49,17 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
 
     #we are given startimg pose and end goal pose and result of motion fraction of next time step
 
-    F_intermediate = ...
-    return F_intermediate
+    p_goal, R_goal = frame_Rp(F_goal)
+    p_start, R_start = frame_Rp(F_start)
 
+    current_position = p_start + s * (p_goal - p_start) #current position
+    
+    path_rotation = rot_log(R_start.transpose() @ R_goal) #the rotation of the goal rotation relative to the start (the rotation curve to follow along this path)
+    partial_rotation_from_start = rot_exp(s * path_rotation)
+    current_rotation = R_start @ partial_rotation_from_start #current orientation
+
+    F_intermediate = make_frame(current_rotation, current_position) 
+    return F_intermediate
 
 def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan:
     """
@@ -64,13 +71,43 @@ def plan_approach(robot, F_start: Frame, F_goal: Frame, q_start) -> ApproachPlan
         qdot = q'(s) sdot,     qddot = q'(s) sddot + q''(s) sdot^2.
     Sampling q(s) with inverse kinematics gives you q' and q''.
     """
-
     #function used at beginning of move_tool_to() before the loop to get the planned approach procedure and time:
     #  -> plan = plan_approach(robot, F_start, F_goal, state.q)
+    # We already have the starting and goal pose F_start and F_goal as arguments so the plan output will automatically take those 2
+    # only thing missing is the expected plan time so purpose of this function is to find that
+        
+    SAMPLE_INTERVAL = 0.01
+    SAFETY_FACTOR_FOR_DURATION = 1.10 #adding 10% of safety margin to duration to make sure it never undercounts
 
-    planned_time = ...
+    current_q = q_start #initialize current joint angles at q_start
+    q_samples = []
+    s=0 #Initializing interpolation parameter s
+    while s <= 1:
+        F_current = interpolate_pose(F_start, F_goal, s) #current frame to plug into inv_kins
+        current_q = robot.tool_inv_kins(F_current) #current joint angles
+    
+        q_samples.append(current_q.copy())
+        s+=SAMPLE_INTERVAL #incrementing loop
+    
+    q_samples = np.array(q_samples)
 
-    plan = ApproachPlan(F_start, F_goal, planned_time)
+    #derivatives with respect to sample s
+    q_prime = np.gradient(q_samples, SAMPLE_INTERVAL, axis=0)
+    q_double_prime = np.gradient(q_prime, SAMPLE_INTERVAL, axis=0)
+
+    # maximum joint derivatives from collected samples in iterative loop above
+    q_prime_max = np.max(np.abs(q_prime), axis=0)
+    q_double_prime_max = np.max(np.abs(q_double_prime), axis=0)
+
+    # inequalities for duration using velocity & acceleration constraints
+    T_max_velocity = (1.5*q_prime_max ) / robot.limits.qd_max
+    T_max_acceleration = np.sqrt((6*q_prime_max + 1.5**2 * q_double_prime_max) / robot.limits.qdd_max)
+
+    # FINAL duration satisfying ALL constraints
+    duration = max(np.max(T_max_velocity), np.max(T_max_acceleration))
+    duration = max(duration * SAFETY_FACTOR_FOR_DURATION, 0.02) 
+
+    plan = ApproachPlan(F_start, F_goal, duration)
     return plan
 
 def motion_fraction(t: float, plan: ApproachPlan) -> float:
@@ -78,35 +115,27 @@ def motion_fraction(t: float, plan: ApproachPlan) -> float:
     input:  t -- time since the start of the move (s); plan -- from plan_approach
     output: s(t), from 0 (t <= 0) rising smoothly to exactly 1 (t >= plan.T)
     """
-
     #function used twice in move_tool_to(): 
     # 1. if motion_fraction(state.t - t0, plan) >= 1.0 and close_enough(F_RT, F_goal, pos_tol, rot_tol):
     #    -> condition cehcker for if we've surpassed planned time ALONG with close enough condition
     # 2. F_intermediate = interpolate_pose(F_start, F_goal, motion_fraction(state.t - t0 + dt, plan))
     #    -> passed as argument to pose interpolation to get desired intermediate pose
-     
-    # so the output is a fraction of current state time and expected time for the plan
-    # tells us what fraction of the overall planned movement SHOULD HAVE been completed at time t
-    # the constraint for both linear and rotational movements to be completed at same time means
-    # .. that this fraction will be used to determine the intermediate desired pose at each step which will be given to the optimization problem to know how to adjust each joint motion/speed
-    # (where we're at, where to go, whether to go further or shorter distance, hence speed up or slow down) to be done by the time s(t) reaches 1
-    # 1 doesnt mean we're done it just means that we are expected to be done but we still need to check poses to make sure
-
-    # we also want smooth rise from 0 to 1. If we do s=t/T that would mean that velocity of fraction would be ds/dt = 1/T 
-    # but we also know that we start at rest so start at velocity = 0
-    # therefore we would have a sudden jump from 0 to 1/T when we start which isn't smooth
-    # THUS, we make the function smoother by using a polynomial variation to get closer to the smooth desired fct with the following boundary conditions
-    # s(0) = 0 (start position)  s(T)=1 (end position) s^dot(0)=0 (start at rest) s^dot(T)=0 (end at rest)
-    # to do this we used cubic interpolation  u = t/T , s(t) = 3u^2 - 2u^3 
 
     # we have to bound the fraction at a minimum of 0 and max of 1 
     # minimum of 0 when t<=0. t could be negative because time here is elapsed time RELATIVE TO start of mvt
     # t = (state.t - t0) => so even tho not likely we could have case where t0 is defined after state.t or state.t gives a time that is earlier than it should be
     # maximum of 1 when t>=plan.t could exceed it because of delayed time evaluation or discrete time steps
 
-    s = ...
-    return s
+    T = plan.T
+    if T == 0: 
+        raise ValueError("duration cannot be equal to 0 !")
 
+    if t<=0:
+        return 0
+    elif t>=T:
+        return 1
+    
+    return 3*t**2/T**2 - 2*t**3/T**3
 
 def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.ndarray:
     """
@@ -125,10 +154,25 @@ def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.n
 
     #function used like this at the end in move_tool_to(): 
     # dq = approach_step(state, F_RT, J_RT, F_intermediate, limits, dt)
-    #  -> optimizer problem for the approach procedure, uses the intermediate pose result from the interpolate_pose function
+    #  -> this is the OPTIMIZER PROBLEM for the approach procedure, uses the intermediate pose result from the interpolate_pose function
     #    to find the best dq to do this while meeting constraints
     
-    #  
+    # #note that rotation is measured in radians vs translation in mm, so we have different scales 
+    # # since these are both used in equation, we need to balance them so they all are considered important
+    # # by associating weights with them
+    RADIAN_MM_WEIGHT = ...
+
+    # # # I - sk(alpha) = deltaR so alpha = exp(I - deltaR)
+    # deltaR = F_RT.R ... F_target.R
+    # alpha =  log_so3(np.eye(3) - deltaR) 
+    # epsilon = F_target.p - F_RT.p
+    # eta_desired = [RADIAN_MM_WEIGHT*alpha, epsilon]
+ 
+    eta_desired = pose_error_body(F_RT, F_target)
+    min(pow(eta_desired - J_RT*dq, 2))
+
+    # state = robot.read_state() returns RobotState(t=, q=, qdot=, zeta_W=) 
+    joint_motion_bounds(state.q, state.qdot, limits, dt)
 
     dq = ...
     return dq

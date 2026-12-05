@@ -31,7 +31,19 @@ def joint_motion_bounds(q, qdot, limits, dt):
     A little margin below the exact limits avoids round-off tripping the robot's rc flags.
     """
 
-    
+    SAFETY_MARGIN = ...
+
+    #1st safety check
+    if np.any(q < limits.q_min) or np.any(q > limits.q_max):
+        raise KeyError("joints surpass position limits")
+    #2nd safety check
+    if abs(qdot) > limits.qd_max:
+        raise KeyError("joints surpass velocity limits")
+    #3rd safety check
+    if abs(q_ddot) > limits.qdd_max:
+        raise KeyError("joints surpass acceleration limits")
+
+
     raise NotImplementedError("TODO: joint_motion_bounds")
 
 

@@ -46,8 +46,13 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
     """
 
     #limit bia
-
-    raise NotImplementedError("TODO: desired_tip_motion")
+    bias = centering_bias(scene, p_R)
+    dp_desired = kappa_combined(scene.structures, scene.distances(p_R), phi_max)*(phi_R+ bias)*dt
+    speed_lim = kappa_combined(scene.structures, phi_max)*phi_max*0.98
+    if np.linalg.norm(dp_desired)/dt > speed_lim:
+        ratio_over = (np.linalg.norm(dp_desired)/dt)/speed_lim
+        dp_desired = (dp_desired/ratio_over)
+    return dp_desired
 
 
 def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) -> np.ndarray:

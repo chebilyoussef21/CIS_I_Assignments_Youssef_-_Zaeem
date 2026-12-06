@@ -48,12 +48,18 @@ def speed_limit(structure, d: float) -> float:
     input:  structure -- a src.simulation.anatomy.Structure; d -- distance D_S of the tip from it (mm)
     output: v_S(d), the maximum tool-tip speed (mm/s) that structure allows at that distance
     """
-
+    current_distance_away = d - structure.d_safe
+    v_S = None
+    if current_distance_away <= 0:
+        v_S = structure.v_safe
+    else:
+        max_acceleration = 25  # mm/s^2
+        d_range = structure.d_range
+        accel_ratio = min(1.0, current_distance_away / (d_range - structure.d_safe))
+        accel_ratio_avg_over_range = 0.5*accel_ratio
+        v_S = np.sqrt(max(0,structure.vsafe**2 -2*accel_ratio_avg_over_range*max_acceleration*current_distance_away))
     # this function finds the speed limit for the tool tip at current state 
     # depending on the structure and the distance of the tool tip from it
-
-    v_S = ...
-
     return v_S
 
 
@@ -89,10 +95,11 @@ def kappa_combined(structures, distances, phi_max: float = PHI_MAX) -> float:
     combined_kappas_list = []
 
     for s,d in zip(structures, distances):
-        k_S = kappa_structure() 
+        k_S = kappa_structure(s, d, phi_max)
         combined_kappas_list.append(k_S)       
 
-    kappa_combined = np.average(combined_kappas_list)
+    kappa_combined = np.min(combined_kappas_list)
+    return kappa_combined
 
 
 

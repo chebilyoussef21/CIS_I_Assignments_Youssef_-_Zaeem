@@ -16,7 +16,6 @@ import numpy as np
 
 from src.tools.frames import skew, frame_Rp
 
-
 def resolve_wrench_to_tool(zeta_W, F_WT) -> np.ndarray:
     """
     input:  zeta_W -- [tau_W, phi_W] measured at and expressed in W

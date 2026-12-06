@@ -46,7 +46,6 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
     # F_intermediate = interpolate_pose(F_start, F_goal, motion_fraction(state.t - t0 + dt, plan))
     #  -> finds best intermediate pose to reach goal given the 2 bounds of our goal and the time fraction 
     #   so we can interpolate and estimatr where we're at in the process and how much to push at current step to get done on time 
-
     #we are given startimg pose and end goal pose and result of motion fraction of next time step
 
     p_goal, R_goal = frame_Rp(F_goal)
@@ -119,7 +118,7 @@ def motion_fraction(t: float, plan: ApproachPlan) -> float:
     # 1. if motion_fraction(state.t - t0, plan) >= 1.0 and close_enough(F_RT, F_goal, pos_tol, rot_tol):
     #    -> condition cehcker for if we've surpassed planned time ALONG with close enough condition
     # 2. F_intermediate = interpolate_pose(F_start, F_goal, motion_fraction(state.t - t0 + dt, plan))
-    #    -> passed as argument to pose interpolation to get desired intermediate pose
+    #   -> passed as argument to pose interpolation to get desired intermediate pose
 
     # we have to bound the fraction at a minimum of 0 and max of 1 
     # minimum of 0 when t<=0. t could be negative because time here is elapsed time RELATIVE TO start of mvt

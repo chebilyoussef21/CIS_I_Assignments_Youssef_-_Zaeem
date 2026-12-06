@@ -53,9 +53,9 @@ def jacobian_RW(q) -> np.ndarray:
 
     # Revolute joints
     omegas = [x, Rx @ y, Rx @ Ry @ z] #rotational axes of rotation
-    for i, omega in enumerate(omegas, start=3):
-        J_RW[0:3, i] = R_RW.T @ omega
-        J_RW[3:6, i] = R_RW.T @ np.cross(omega, r)
+    for i, omega in enumerate(omegas):
+        J_RW[0:3, (i+3)] = R_RW.T @ omega
+        J_RW[3:6, (i+3)] = R_RW.T @ np.cross(omega, r)
 
     return J_RW
 

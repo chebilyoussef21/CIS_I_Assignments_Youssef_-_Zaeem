@@ -79,12 +79,12 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     J_trans_robot = F_RT.R.matrix @ J_trans
     delta_q_optimized.add_objective(J_trans_robot, dp_desired, weight=1.0, name="tip motion")
 
-    keep_close_zero_rot = np.zeros(3)
-    delta_q_optimized.add_objective(np.concatenate((np.zeros((3, 3)), np.eye(3)), axis=1), keep_close_zero_rot, weight=0.01, name="want to rot change keep values low")
-
     keep_close_zero_trans = np.zeros(3)
     delta_q_optimized.add_objective(np.concatenate((np.eye(3), np.zeros((3, 3))), axis=1), keep_close_zero_trans, weight=0.01, name="want to keep translation values low")
-
+    
+    keep_close_zero_rot = np.zeros(3)
+    delta_q_optimized.add_objective(np.concatenate((np.zeros((3, 3)), np.eye(3)), axis=1), keep_close_zero_rot, weight=0.01, name="want to rot change keep values low")
+    
     J_trans = J_RT[3:6, :]
     J_xy_trans_robot = (F_RT.R.matrix @ J_trans)[:2, :]
     current_tube_x_y = scene.tube_position(F_RT.p.vec.ravel())[:2]

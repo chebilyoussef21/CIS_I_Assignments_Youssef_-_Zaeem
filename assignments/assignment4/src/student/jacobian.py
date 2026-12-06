@@ -28,18 +28,36 @@ used and check the result (handout).
 
 import numpy as np
 
-from src.tools.frames import skew, frame_Rp
-
+from src.tools.frames import skew, frame_Rp, rot_exp, rot_log, pose_error_body, make_frame
 
 def jacobian_RW(q) -> np.ndarray:
     """
     input:  q -- 6 joint values (mm, mm, mm, rad, rad, rad)
     output: 6x6 body Jacobian of F_RW(q), rows [alpha; epsilon]
     """
-    # J(F_RW(q)) = [d/dq1 F_RW(q) , d/dq2 F_RW(q),  d/dq3 F_RW(q),  d/dq4 F_RW(q),  d/dq5 F_RW(q),  d/dq6 F_RW(q)]
-    # J(F_RW(q)) = dF_RW / dt = F_RW^-1 F_RW ???
-    J_F_RW = ...
-    return J_F_RW
+    J_RW = np.zeros((6, 6))
+
+    x = np.array([1, 0, 0], dtype=float)
+    Rx = rot_exp(q[3] * x)
+    y = np.array([0, 1, 0], dtype=float)
+    Ry = rot_exp(q[4] * y)
+    z = np.array([0, 0, 1], dtype=float)
+    Rz = rot_exp(q[5] * z)
+
+    R_RW = Rx @ Ry @ Rz
+    
+    r = R_RW @ np.array([100, 0, 0], dtype=float) # lever arm in robot coordinates
+
+    # Prismatic joints
+    J_RW[3:6, 0:3] = R_RW.transpose() 
+
+    # Revolute joints
+    omegas = [x, Rx @ y, Rx @ Ry @ z] #rotational axes of rotation
+    for i, omega in enumerate(omegas, start=3):
+        J_RW[0:3, i] = R_RW.T @ omega
+        J_RW[3:6, i] = R_RW.T @ np.cross(omega, r)
+
+    return J_RW
 
 
 def jacobian_RT(q, F_WT) -> np.ndarray:
@@ -49,6 +67,13 @@ def jacobian_RT(q, F_WT) -> np.ndarray:
 
     Hint: dF_T = F_WT^-1 dF_W F_WT. Work out what that does to alpha and epsilon.
     """
+    J_RW = jacobian_RW(q)
+    R_WT, p_WT = frame_Rp(F_WT)
 
-    J_RT = ...
+    adjoint_inv = np.block([
+        [R_WT.transpose(),               np.zeros((3,3))],
+        [-R_WT.transpose() @ skew(p_WT), R_WT.transpose()]
+    ])
+
+    J_RT = adjoint_inv @ J_RW
     return J_RT 

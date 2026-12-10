@@ -33,6 +33,7 @@ def joint_motion_bounds(q, qdot, limits, dt):
     """
 
     SAFETY_MARGIN = 0.98
+    ADDED_SAFETY_MARGIN_FOR_DISTANCE = 0.05
 
     #1st safety check
     if np.any(q < limits.q_min) or np.any(q > limits.q_max):
@@ -87,7 +88,7 @@ def structure_constraints(scene, p_R, J_p):
         # then D_S(p) >= -grad D_S . J_p dq so h = D_S(p) and G = -grad D_S . J_p
         if dist_away <= structure.d_range:
             G.append(-grad @ J_p)
-            h.append(dist_away)
+            h.append(dist_away - ADDED_SAFETY_MARGIN_FOR_DISTANCE)
     if len(h)==0:
         return np.zeros((0, 6)), np.zeros(0)
     G = np.array(G)

@@ -125,8 +125,8 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     J_trans_tube = scene.F_tube.R.matrix.T @ J_trans_robot
     J_xy_trans_tube = J_trans_tube[:2, :]
     # Current tool position in tube coordinates
-    current_tube_x_y = scene.to_tube(F_RT.p.vec.ravel())[:2]
-    # delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=0.1, name="tube centering")
+    #current_tube_x_y = scene.to_tube(F_RT.p.vec.ravel())[:2]
+    #delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=0.1, name="tube centering")
 
     pR = F_RT.p.vec.ravel()
     J_trans = J_RT[3:6, :]
@@ -142,7 +142,7 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     J_axis_robot = R_RT @ J_axis
     current_tool_axis = R_RT @ desired_z_axis
     desired_tool_axis = scene.F_tube.R.matrix @ desired_z_axis
-    delta_q_optimized.add_objective(J_axis_robot,desired_tool_axis - current_tool_axis, weight=0.1, name="tool axis alignment")
+    delta_q_optimized.add_objective(J_axis_robot,desired_tool_axis - current_tool_axis, weight=1.0, name="tool axis alignment")
 
     lb, ub = joint_motion_bounds(joints, velocities, limits, dt)
     delta_q_optimized.set_bounds(lb, ub)

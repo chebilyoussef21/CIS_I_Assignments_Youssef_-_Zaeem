@@ -15,7 +15,9 @@ from assignments.assignment2.src.simulation.constants import PHI_MAX
 import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here
-
+SAFETY_MARGIN = 0.98
+ADDED_SAFETY_MARGIN_FOR_DISTANCE = 0.05
+CLEARANCE_FACTOR = 0.1
 
 def joint_motion_bounds(q, qdot, limits, dt):
     """
@@ -31,34 +33,35 @@ def joint_motion_bounds(q, qdot, limits, dt):
     Think about: what if these windows don't overlap? (lb must be <= ub.)
     A little margin below the exact limits avoids round-off tripping the robot's rc flags.
     """
-
-    SAFETY_MARGIN = 0.98
-    ADDED_SAFETY_MARGIN_FOR_DISTANCE = 0.05
-
     #1st safety check
     if np.any(q < limits.q_min) or np.any(q > limits.q_max):
         raise KeyError("joints surpass position limits")
     #2nd safety check
-    if abs(qdot) > limits.qd_max:
+    if np.any(np.abs(qdot) > limits.qd_max):
         raise KeyError("joints surpass velocity limits")
-    #3rd safety check
-    if abs(q_ddot) > limits.qdd_max:
-        raise KeyError("joints surpass acceleration limits")
+    #3rd safety check (can't check accewleration now since it's not given but we will constrain it below)
+    # if abs(q_ddot) > limits.qdd_max:
+    #     raise KeyError("joints surpass acceleration limits")
 
+    # Position constraints
     lb_disp = limits.q_min - q
     ub_disp = limits.q_max - q
+    # Velocity constraints
     lb_vel = -limits.qd_max * dt*SAFETY_MARGIN
     ub_vel = limits.qd_max * dt * SAFETY_MARGIN
+    # Acceleration constraints
     lb_accel = qdot*dt-limits.qdd_max*(dt**2)*SAFETY_MARGIN
     ub_accel = qdot*dt + limits.qdd_max*(dt**2)*SAFETY_MARGIN
-
+    # Intersection of all constraints
     final_lb = np.zeros(6)
     final_ub = np.zeros(6)
+
     for i in range(6):
         final_lb[i] = max(lb_disp[i], lb_vel[i], lb_accel[i])
         final_ub[i] = min(ub_disp[i], ub_vel[i], ub_accel[i])
         if final_lb[i] >= final_ub[i]:
             raise ValueError("the lower bound is greater than the upper bound for the joint which makes movement impossible")
+   
     return final_lb, final_ub
 
 
@@ -88,7 +91,9 @@ def structure_constraints(scene, p_R, J_p):
         # then D_S(p) >= -grad D_S . J_p dq so h = D_S(p) and G = -grad D_S . J_p
         if dist_away <= structure.d_range:
             G.append(-grad @ J_p)
-            h.append(dist_away - ADDED_SAFETY_MARGIN_FOR_DISTANCE)
+            remaining_usable_clearance = dist_away - ADDED_SAFETY_MARGIN_FOR_DISTANCE
+            # h.append(dist_away - ADDED_SAFETY_MARGIN_FOR_DISTANCE)
+            h.append(CLEARANCE_FACTOR * remaining_usable_clearance) #adding clearance factor restricts robot's acceleration jumps such that our optimizer stops failing constraint checks
     if len(h)==0:
         return np.zeros((0, 6)), np.zeros(0)
     G = np.array(G)

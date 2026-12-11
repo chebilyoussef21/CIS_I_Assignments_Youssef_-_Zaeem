@@ -30,11 +30,11 @@ import numpy as np
 from src.simulation.constants import PHI_MAX, V_FREE
 
 # TODO: your design parameters go here (and get explained in the notebook)
-
+MAX_ACCELERATION = 25  # mm/s^2  (as specified in instructions)
+SAFETY_MARGIN = 0.98
 
 def kappa_free_space(phi_max: float = PHI_MAX) -> float:
     """kappa_A in free space, mm / (s N), so that kappa_A phi_max ~= V_FREE."""
-
     #this gives us the admittance gain of the best case scenario (free space)
     # so we use the maximum speed limit and maximum phi here since we have no other obstacle to account for
     if phi_max != 0:
@@ -53,14 +53,16 @@ def speed_limit(structure, d: float) -> float:
     if current_distance_away <= 0:
         v_S = structure.v_safe
     else:
-        max_acceleration = 25  # mm/s^2
         d_range = structure.d_range
         accel_ratio = min(1.0, current_distance_away / (d_range - structure.d_safe))
         accel_ratio_avg_over_range = 0.5*accel_ratio
-        v_S = np.sqrt(max(0,structure.vsafe**2 -2*accel_ratio_avg_over_range*max_acceleration*current_distance_away))
+        v_S = structure.v_safe**2 + 2 * accel_ratio_avg_over_range * MAX_ACCELERATION * current_distance_away #BIG CHANGE - to +
+        # v_S = np.sqrt(structure.v_safe**2 + 2 * MAX_ACCELERATION * current_distance_away)
+        v_S = np.sqrt(max(0, v_S)) #making sure we constrain it to not go below 0
+        v_S = min(v_S, V_FREE) #makig sure we constraint to not go above free space v
     # this function finds the speed limit for the tool tip at current state 
     # depending on the structure and the distance of the tool tip from it
-    return v_S
+    return v_S * SAFETY_MARGIN
 
 
 def kappa_structure(structure, d: float, phi_max: float = PHI_MAX) -> float:

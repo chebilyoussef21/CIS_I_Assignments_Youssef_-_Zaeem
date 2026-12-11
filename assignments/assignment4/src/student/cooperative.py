@@ -48,10 +48,39 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
     #limit bia
     bias = centering_bias(scene, p_R)
     dp_desired = kappa_combined(scene.structures, scene.distances(p_R), phi_max)*(phi_R+ bias)*dt
-    speed_lim = speed_limit(scene.structures, phi_max)*phi_max*0.98
+    
+    # Calculate the speed limit for each structure
+    distances = scene.distances(p_R)
+    speed_limits = []
+    for i in range(len(scene.structures)):
+        structure = scene.structures[i]
+
+        print("Structure:", structure.name)
+        print("Distance:", distances[i])
+        print("Safe distance:", structure.d_safe)
+        print("Speed limit:", speed_limit(structure, distances[i]))
+        print("----------------")
+
+        v_lim = speed_limit(structure, distances[i])
+        speed_limits.append(v_lim)
+
+    # we select the most restrictive speed limit
+    speed_lim = min(speed_limits) * 0.98
+
+    # speed_lim = speed_limit(scene.structures, dp_desired)*phi_max*0.98
+    # Scale the desired motion if necessary
+    # if speed_lim <= 0:
+    #     dp_desired = np.zeros(3)
     if np.linalg.norm(dp_desired)/dt > speed_lim:
         ratio_over = (np.linalg.norm(dp_desired)/dt)/speed_lim
         dp_desired = (dp_desired/ratio_over)
+
+    print("Force:", phi_R)
+    print("Centering bias:", bias)
+    print("Combined gain:", kappa_combined(
+        scene.structures, scene.distances(p_R), phi_max
+    ))
+    print("Desired displacement:", dp_desired)
     return dp_desired
 
 
@@ -84,11 +113,20 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     
     keep_close_zero_rot = np.zeros(3)
     delta_q_optimized.add_objective(np.concatenate((np.zeros((3, 3)), np.eye(3)), axis=1), keep_close_zero_rot, weight=0.01, name="want to rot change keep values low")
-    
+
+
     J_trans = J_RT[3:6, :]
-    J_xy_trans_robot = (F_RT.R.matrix @ J_trans)[:2, :]
-    current_tube_x_y = scene.tube_position(F_RT.p.vec.ravel())[:2]
-    delta_q_optimized.add_objective(J_xy_trans_robot, -current_tube_x_y, weight=1.0, name="tube centering")
+    # J_xy_trans_robot = (F_RT.R.matrix @ J_trans)[:2, :]
+    # current_tube_x_y = scene.tube_position(F_RT.p.vec.ravel())[:2]
+    
+    # Convert translational Jacobian from tool to robot coordinates
+    J_trans_robot = F_RT.R.matrix @ J_trans
+    # Convert translational Jacobian from robot to tube coordinates
+    J_trans_tube = scene.F_tube.R.matrix.T @ J_trans_robot
+    J_xy_trans_tube = J_trans_tube[:2, :]
+    # Current tool position in tube coordinates
+    current_tube_x_y = scene.to_tube(F_RT.p.vec.ravel())[:2]
+    # delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=1.0, name="tube centering")
 
     pR = F_RT.p.vec.ravel()
     J_trans = J_RT[3:6, :]
@@ -113,6 +151,7 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     if dq.success:
         return dq.x
     else:
+        print("OPTIMIZER FAILED:", dq)
         return np.zeros(6)
     #raise NotImplementedError("TODO: cooperative_step")
 
@@ -155,4 +194,6 @@ def cooperative_control_mode(robot, scene, log=None, stop_distance: float = STOP
         zeta_RT = wrench_in_robot_frame(zeta_T, R_RT)
         dp_desired = desired_tip_motion(zeta_RT[3:], p_RT, scene, dt)
         dq = cooperative_step(state, F_RT, J_RT, scene, dp_desired, limits, dt)
+        print("Joint increment:", dq)
+        print("Predicted tool displacement:", J_RT[3:6, :] @ dq)    
         robot.send_command(dq / dt)

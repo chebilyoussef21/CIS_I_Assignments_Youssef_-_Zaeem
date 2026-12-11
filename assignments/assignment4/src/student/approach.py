@@ -48,8 +48,8 @@ def interpolate_pose(F_start: Frame, F_goal: Frame, s: float) -> Frame:
     #   so we can interpolate and estimatr where we're at in the process and how much to push at current step to get done on time 
     #we are given startimg pose and end goal pose and result of motion fraction of next time step
 
-    p_goal, R_goal = frame_Rp(F_goal)
-    p_start, R_start = frame_Rp(F_start)
+    R_goal, p_goal = frame_Rp(F_goal)
+    R_start, p_start = frame_Rp(F_start)
 
     current_position = p_start + s * (p_goal - p_start) #current position
     
@@ -159,23 +159,31 @@ def approach_step(state, F_RT: Frame, J_RT, F_target: Frame, limits, dt) -> np.n
     # #note that rotation is measured in radians vs translation in mm, so we have different scales 
     # # since these are both used in equation, we need to balance them so they all are considered important
     # # by associating weights with them
-    RADIAN_MM_WEIGHT = ...
+    RADIAN_MM_WEIGHT = 100.0
 
-    # # # I - sk(alpha) = deltaR so alpha = exp(I - deltaR)
-    # deltaR = F_RT.R ... F_target.R
-    # alpha =  log_so3(np.eye(3) - deltaR) 
-    # epsilon = F_target.p - F_RT.p
-    # eta_desired = [RADIAN_MM_WEIGHT*alpha, epsilon]
- 
+    # Desired incremental tool motion
     eta_desired = pose_error_body(F_RT, F_target)
-    min(pow(eta_desired - J_RT*dq, 2))
+    alpha_desired = eta_desired[0:3]
+    epsilon_desired = eta_desired[3:6]
 
-    # state = robot.read_state() returns RobotState(t=, q=, qdot=, zeta_W=) 
-    joint_motion_bounds(state.q, state.qdot, limits, dt)
+    # Computing allowable joint increments from joint position, velocity and acceleration constraints
+    lower_bound, upper_bound = joint_motion_bounds(state.q, state.qdot, limits, dt)
 
-    LsqProblem()
+    # Initializing least-squares problem
+    problem = LsqProblem(n=6)
 
-    dq = ...
+    #Specifying problem objectives and bounds
+    # Rotational objective
+    problem.add_objective(J_RT[0:3, :], alpha_desired, weight=RADIAN_MM_WEIGHT**2, name="Approach rotation")
+    # Translational objective
+    problem.add_objective(J_RT[3:6, :], epsilon_desired, weight=1.0, name="Approach translation")
+    # Joint motion constraints
+    problem.set_bounds(lower_bound, upper_bound)
+
+    # Solving the optimization problem
+    result = problem.solve()
+
+    dq = result.x
     return dq
 
 

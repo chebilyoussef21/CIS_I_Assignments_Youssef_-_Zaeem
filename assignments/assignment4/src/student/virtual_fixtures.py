@@ -11,7 +11,7 @@ This module builds the G/h and lb/ub pieces and the centering bias. The
 objective terms are put together in approach.py and cooperative.py.
 """
 
-from assignments.assignment2.src.simulation.constants import PHI_MAX
+from assignments.assignment4.src.simulation.constants import PHI_MAX
 import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here

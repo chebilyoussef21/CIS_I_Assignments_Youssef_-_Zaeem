@@ -126,7 +126,8 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     J_xy_trans_tube = J_trans_tube[:2, :]
     # Current tool position in tube coordinates
     #current_tube_x_y = scene.to_tube(F_RT.p.vec.ravel())[:2]
-    #delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=0.1, name="tube centering")
+    #centering_rate = 0.5
+    #delta_q_optimized.add_objective(J_xy_trans_tube, -centering_rate * dt*current_tube_x_y, weight=0.1, name="tube centering")
 
     pR = F_RT.p.vec.ravel()
     J_trans = J_RT[3:6, :]

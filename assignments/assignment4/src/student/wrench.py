@@ -25,12 +25,16 @@ def resolve_wrench_to_tool(zeta_W, F_WT) -> np.ndarray:
 
     tau_W, phi_W = zeta_W[0:3], zeta_W[3:6]
     R_WT, p_WT = frame_Rp(F_WT)
-    A = R_WT @ tau_W
-    p_magnitude = np.dot(p_WT, p_WT)
-    if p_magnitude == 0:
-        raise ValueError("position of tool tip relative to wrist can't be 0 -> division by 0")
-    B = - ((R_WT @ skew(p_WT)) / p_magnitude) @ tau_W + R_WT @ phi_W
-    zeta_T = np.concatenate((A, B))
+    # A = R_WT @ tau_W
+    # p_magnitude = np.dot(p_WT, p_WT)
+    # if p_magnitude == 0:
+    #     raise ValueError("position of tool tip relative to wrist can't be 0 -> division by 0")
+    # B = - ((R_WT @ skew(p_WT)) / p_magnitude) @ tau_W + R_WT @ phi_W
+    # zeta_T = np.concatenate((A, B))
+
+    phi_T = R_WT.T @ phi_W
+    tau_T = R_WT.T @ (tau_W - np.cross(p_WT, phi_W))
+    zeta_T = np.concatenate((tau_T, phi_T))
     return zeta_T
 
 def wrench_in_robot_frame(zeta_T, R_RT) -> np.ndarray:

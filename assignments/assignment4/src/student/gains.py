@@ -48,6 +48,8 @@ def speed_limit(structure, d: float) -> float:
     input:  structure -- a src.simulation.anatomy.Structure; d -- distance D_S of the tip from it (mm)
     output: v_S(d), the maximum tool-tip speed (mm/s) that structure allows at that distance
     """
+    if np.isinf(structure.v_safe): #HANDLING EDGE CASE 
+        return V_FREE * SAFETY_MARGIN
     current_distance_away = d - structure.d_safe
     v_S = None
     if current_distance_away <= 0:
@@ -58,8 +60,8 @@ def speed_limit(structure, d: float) -> float:
         accel_ratio_avg_over_range = 0.5*accel_ratio
         v_S = structure.v_safe**2 + 2 * accel_ratio_avg_over_range * MAX_ACCELERATION * current_distance_away #BIG CHANGE - to +
         # v_S = np.sqrt(structure.v_safe**2 + 2 * MAX_ACCELERATION * current_distance_away)
-        v_S = np.sqrt(max(0, v_S)) #making sure we constrain it to not go below 0
-        v_S = min(v_S, V_FREE) #makig sure we constraint to not go above free space v
+    v_S = np.sqrt(max(0, v_S)) #making sure we constrain it to not go below 0
+    v_S = min(v_S, V_FREE) #makig sure we constraint to not go above free space v
     # this function finds the speed limit for the tool tip at current state 
     # depending on the structure and the distance of the tool tip from it
     return v_S * SAFETY_MARGIN

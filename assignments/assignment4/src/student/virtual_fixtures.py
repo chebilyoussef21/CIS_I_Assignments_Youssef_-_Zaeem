@@ -11,7 +11,7 @@ This module builds the G/h and lb/ub pieces and the centering bias. The
 objective terms are put together in approach.py and cooperative.py.
 """
 
-from assignments.assignment4.src.simulation.constants import PHI_MAX
+from assignments.assignment4.src.simulation.constants import PHI_MAX, WOBBLE_TILT_MAX
 import numpy as np
 
 # TODO: your design parameters (minimum clearances, gains, ...) go here
@@ -123,7 +123,7 @@ def centering_bias(scene, p_R) -> np.ndarray:
     #return robot_frame_rot @ bias_force
 
     centerline = scene.to_tube(p_R)
-    max_bias_force = 0.4 * PHI_MAX
+    max_bias_force = 1.15 * PHI_MAX * np.sin(WOBBLE_TILT_MAX)
     centering_gain = 0.15 * PHI_MAX  
     bias_force = -centerline * centering_gain
     bias_force[2] = 0.0

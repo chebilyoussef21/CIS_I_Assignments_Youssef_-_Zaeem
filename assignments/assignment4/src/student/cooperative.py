@@ -26,7 +26,7 @@ from src.simulation.constants import PHI_MAX, STOP_DISTANCE
 from src.tools.frames import frame_Rp, rot_log
 from src.tools.solver import LsqProblem
 
-from .gains import kappa_combined
+from .gains import kappa_combined, speed_limit
 from .jacobian import jacobian_RT
 from .wrench import resolve_wrench_to_tool, wrench_in_robot_frame
 from .virtual_fixtures import joint_motion_bounds, structure_constraints, centering_bias
@@ -48,7 +48,7 @@ def desired_tip_motion(phi_R, p_R, scene, dt, phi_max: float = PHI_MAX) -> np.nd
     #limit bia
     bias = centering_bias(scene, p_R)
     dp_desired = kappa_combined(scene.structures, scene.distances(p_R), phi_max)*(phi_R+ bias)*dt
-    speed_lim = kappa_combined(scene.structures, phi_max)*phi_max*0.98
+    speed_lim = speed_limit(scene.structures, phi_max)*phi_max*0.98
     if np.linalg.norm(dp_desired)/dt > speed_lim:
         ratio_over = (np.linalg.norm(dp_desired)/dt)/speed_lim
         dp_desired = (dp_desired/ratio_over)

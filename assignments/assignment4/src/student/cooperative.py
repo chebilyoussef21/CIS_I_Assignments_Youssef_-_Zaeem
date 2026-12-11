@@ -126,7 +126,7 @@ def cooperative_step(state, F_RT: Frame, J_RT, scene, dp_desired, limits, dt) ->
     J_xy_trans_tube = J_trans_tube[:2, :]
     # Current tool position in tube coordinates
     current_tube_x_y = scene.to_tube(F_RT.p.vec.ravel())[:2]
-    delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=0.1, name="tube centering")
+    # delta_q_optimized.add_objective(J_xy_trans_tube, -current_tube_x_y, weight=0.1, name="tube centering")
 
     pR = F_RT.p.vec.ravel()
     J_trans = J_RT[3:6, :]
@@ -193,7 +193,5 @@ def cooperative_control_mode(robot, scene, log=None, stop_distance: float = STOP
         zeta_T = resolve_wrench_to_tool(state.zeta_W, robot.F_WT)
         zeta_RT = wrench_in_robot_frame(zeta_T, R_RT)
         dp_desired = desired_tip_motion(zeta_RT[3:], p_RT, scene, dt)
-        dq = cooperative_step(state, F_RT, J_RT, scene, dp_desired, limits, dt)
-        print("Joint increment:", dq)
-        print("Predicted tool displacement:", J_RT[3:6, :] @ dq)    
+        dq = cooperative_step(state, F_RT, J_RT, scene, dp_desired, limits, dt)  
         robot.send_command(dq / dt)

@@ -51,7 +51,7 @@ def speed_limit(structure, d: float) -> float:
     current_distance_away = d - structure.d_safe
     v_S = None
     if current_distance_away <= 0:
-        v_S = structure.v_safe
+        v_S = structure.v_safe**2
     else:
         d_range = structure.d_range
         accel_ratio = min(1.0, current_distance_away / (d_range - structure.d_safe))

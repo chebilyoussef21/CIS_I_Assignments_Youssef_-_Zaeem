@@ -44,22 +44,28 @@ def joint_motion_bounds(q, qdot, limits, dt):
     #     raise KeyError("joints surpass acceleration limits")
 
     # Position constraints
-    lb_disp = limits.q_min - q
-    ub_disp = limits.q_max - q
+    lb_disp = (limits.q_min - q)*SAFETY_MARGIN
+    ub_disp = (limits.q_max - q)*SAFETY_MARGIN
     # Velocity constraints
     lb_vel = -limits.qd_max * dt*SAFETY_MARGIN
     ub_vel = limits.qd_max * dt * SAFETY_MARGIN
     # Acceleration constraints
     lb_accel = qdot*dt-limits.qdd_max*(dt**2)*SAFETY_MARGIN
     ub_accel = qdot*dt + limits.qdd_max*(dt**2)*SAFETY_MARGIN
+    # Braking constraints
+    remaining_dist_lower = q - limits.q_min
+    remaining_dist_upper = limits.q_max - q
+    max_accel = limits.qdd_max * SAFETY_MARGIN
+    lb_brake = -(np.sqrt((max_accel*dt)**2 + 2*max_accel*remaining_dist_lower) - max_accel*dt)*dt
+    ub_brake = (np.sqrt((max_accel*dt)**2 + 2*max_accel*remaining_dist_upper) - max_accel*dt)*dt
     # Intersection of all constraints
     final_lb = np.zeros(6)
     final_ub = np.zeros(6)
 
     for i in range(6):
-        final_lb[i] = max(lb_disp[i], lb_vel[i], lb_accel[i])
-        final_ub[i] = min(ub_disp[i], ub_vel[i], ub_accel[i])
-        if final_lb[i] >= final_ub[i]:
+        final_lb[i] = max(lb_disp[i], lb_vel[i], lb_accel[i], lb_brake[i])
+        final_ub[i] = min(ub_disp[i], ub_vel[i], ub_accel[i], ub_brake[i])
+        if final_lb[i] > final_ub[i]:
             raise ValueError("the lower bound is greater than the upper bound for the joint which makes movement impossible")
    
     return final_lb, final_ub
@@ -109,10 +115,21 @@ def centering_bias(scene, p_R) -> np.ndarray:
             the tube axis is the tube z axis). It is added to the hand force in
             the admittance law, so keep it well below phi_max or it will fight the user.
     """
+    #centerline = scene.to_tube(p_R)
+    #bias_force_val = 0.15*PHI_MAX
+    #bias_force = -centerline*bias_force_val
+    #bias_force[2] = 0.0
+    #robot_frame_rot = scene.F_tube.R.matrix
+    #return robot_frame_rot @ bias_force
+
     centerline = scene.to_tube(p_R)
-    bias_force_val = 0.15*PHI_MAX
-    bias_force = -centerline*bias_force_val
+    max_bias_force = 0.15 * PHI_MAX
+    centering_gain = 0.15 * PHI_MAX  
+    bias_force = -centerline * centering_gain
     bias_force[2] = 0.0
+    force_magnitude = np.linalg.norm(bias_force)
+    # Ensure the centering bias does not overpower the user
+    if force_magnitude > max_bias_force:
+        bias_force *= max_bias_force / force_magnitude
     robot_frame_rot = scene.F_tube.R.matrix
     return robot_frame_rot @ bias_force
-

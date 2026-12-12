@@ -229,3 +229,103 @@ def test_full_cooperative(full_run):
     res = evaluate_cooperative(log, scene, robot.limits, robot.dt)
     print_report(res)
     assert res["passed"], [k for k, v in res["checks"].items() if not v]
+
+
+# Added tests, ablation
+@pytest.mark.slow
+def test_objective_ablation(student, monkeypatch):
+
+    configurations = {
+        "Baseline": [],
+        "Without E5": [
+            "tool axis alignment"
+        ],
+        "Without E2 and E3": [
+            "want to keep translation values low",
+            "want to rot change keep values low"
+        ]
+    }
+
+    original_lsq = student.cooperative.LsqProblem
+
+    results = {}
+
+    for name, excluded in configurations.items():
+
+        # Override objective addition for this configuration
+        class AblationLsqProblem(original_lsq):
+
+            def add_objective(self, *args, **kwargs):
+                if kwargs.get("name") not in excluded:
+                    return super().add_objective(*args, **kwargs)
+
+        # Initialize identical simulation conditions
+        robot = sim.create_robot()
+        scene = sim.build_scene()
+        log = TrajectoryLog(scene.names)
+
+        student.approach.move_tool_to(robot, C.F_RT_START, log)
+
+        # Temporarily modify cooperative optimization
+        try:
+            with monkeypatch.context() as m:
+                m.setattr(
+                    student.cooperative,
+                    "LsqProblem",
+                    AblationLsqProblem
+                )
+
+                student.cooperative.cooperative_control_mode(
+                    robot, scene, log
+                )
+
+            res = evaluate_cooperative(
+                log, scene, robot.limits, robot.dt
+            )
+
+            results[name] = res
+
+            print("\n" + "=" * 60)
+            print(name)
+            print("=" * 60)
+            print_report(res)
+
+        except RuntimeError as e:
+            results[name] = {
+                "passed": False,
+                "error": str(e)
+            }
+
+            print(f"\n{name}: FAILED")
+            print(f"Reason: {e}")
+
+    print("\n" + "=" * 60)
+    print("ABLATION STUDY RESULTS")
+    print("=" * 60)
+
+    for name, res in results.items():
+        status = "PASS" if res["passed"] else "FAIL"
+        print(f"{name}: {status}")
+
+        if "error" in res:
+            print(f"    Reason: {res['error']}")
+
+    assert results["Baseline"]["passed"], "Baseline failed"
+
+def test_centering_bias_saturation(student, scene):
+
+    vf = student.virtual_fixtures
+    gain = 0.15 * C.PHI_MAX
+    max_force = 1.15 * C.PHI_MAX * np.sin(C.WOBBLE_TILT_MAX)
+    distances = [0, 1, 2, 3, 4, 6, 8]
+    print("\nCENTERING BIAS TEST")
+    print("Distance (mm) | Expected (N) |  Actual(N)")
+    for dist in distances:
+        p_R = scene.from_tube([dist, 0, -50])
+        force = vf.centering_bias(scene, p_R)
+        expected = min(gain *dist, max_force)
+        actual = np.linalg.norm(force)
+        print(f"{dist:13.2f} | {expected:12.4f} | {actual:10.4f}")
+        assert actual == pytest.approx(expected, abs=1e-6)
+        force_tube = scene.F_tube.R.matrix.T @ force
+        assert np.allclose(force_tube, [-expected, 0, 0], atol=1e-6)
